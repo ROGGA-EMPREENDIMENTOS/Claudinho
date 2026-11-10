@@ -1,5 +1,28 @@
 # Changelog
 
+## v2.1.0
+
+### Mudado
+
+- **O modelo virou campo de texto na tela de configurações.** Era um `select` montado a
+  partir de `config('claudinho.modelos')`, e o efeito prático é que um modelo lançado pela
+  Anthropic só chegava à produção de quem usa o pacote depois de uma versão nova dele — ou
+  de um `config/claudinho.php` publicado e editado à mão. Agora se escreve o id como a
+  Anthropic publica (`claude-sonnet-5`, `claude-opus-5`, `claude-haiku-4-5`), inclusive um
+  que ainda não exista nesta versão.
+
+  A lista do config não sumiu: virou sugestão do `datalist` do campo, que continua sendo só
+  atalho de digitação — o que vale é o texto digitado. Com isso saiu também a gambiarra que
+  injetava o modelo gravado como opção "(fora da lista do config)" para o `select` não trocar
+  o modelo de produção sozinho; campo livre não tem esse problema. O `modelosDisponiveis()`
+  virou `modelosSugeridos()`.
+
+  A validação só barra o que a API recusaria de saída — espaço, maiúscula, acento — e diz o
+  que digitar em vez de "formato inválido". Id certo colado com espaço nas pontas passa, que
+  é o caso comum de quem copia da documentação. Errar o id continua aparecendo como erro na
+  primeira pergunta, e não aqui: travar na lista conhecida devolveria o problema que esta
+  mudança resolve.
+
 ## v2.0.1
 
 ### Corrigido

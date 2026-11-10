@@ -469,8 +469,15 @@ class Configuracoes extends Component
         // mount() roda uma vez; cada ação precisa revalidar por conta própria.
         $this->autoriza();
 
+        // Id colado de outro lugar costuma vir com espaço nas pontas, e aí o regex
+        // reprovaria um modelo certo.
+        $this->modelo = trim($this->modelo);
+
         $regras = [
-            'modelo' => ['required', 'string', 'max:100'],
+            // Campo livre para não travar modelo novo atrás de uma atualização do
+            // pacote. O regex só barra o que a API recusaria de saída — espaço,
+            // maiúscula, acento —, e não a lista de ids conhecidos.
+            'modelo' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9][a-z0-9.\-]*$/'],
             // Sem validar o prefixo sk-ant-: quem usa gateway ou proxy tem chave
             // de outro formato e não deve ficar travado aqui.
             'chaveNova' => ['nullable', 'string', 'min:20', 'max:200'],
@@ -498,7 +505,9 @@ class Configuracoes extends Component
             }
         }
 
-        $this->validate($regras, attributes: [
+        $this->validate($regras, messages: [
+            'modelo.regex' => 'O modelo é o id publicado pela Anthropic, em minúsculas e sem espaços — ex.: claude-sonnet-5.',
+        ], attributes: [
             'modelo' => 'modelo',
             'chaveNova' => 'chave da API',
             'contexto' => 'contexto',
@@ -830,19 +839,14 @@ class Configuracoes extends Component
     }
 
     /**
+     * Sugestões do campo de modelo. Só atalho de digitação: o que vale é o texto
+     * digitado, inclusive um id que não esteja aqui.
+     *
      * @return array<string, string>
      */
-    public function modelosDisponiveis(): array
+    public function modelosSugeridos(): array
     {
-        $modelos = (array) config('claudinho.modelos', []);
-
-        // Modelo gravado fora da lista (mudou o config depois) continua selecionável,
-        // senão o select mudaria o modelo em produção sem ninguém pedir.
-        if (filled($this->modelo) && ! array_key_exists($this->modelo, $modelos)) {
-            $modelos = [$this->modelo => $this->modelo.' (fora da lista do config)'] + $modelos;
-        }
-
-        return $modelos;
+        return (array) config('claudinho.modelos', []);
     }
 
     public function podeAdministrar(): bool

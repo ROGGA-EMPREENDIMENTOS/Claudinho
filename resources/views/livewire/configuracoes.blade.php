@@ -345,18 +345,33 @@
                             Modelo
                         </label>
 
-                        {{-- text-base no mobile pelo mesmo motivo do campo de pergunta: abaixo
-                             de 16px o Safari do iOS dá zoom ao focar e não desfaz. --}}
-                        <select wire:model="modelo" id="claudinho-modelo"
-                            class="w-full text-base border-gray-300 rounded-md sm:text-sm focus:border-sky-500 focus:ring-sky-500 dark:text-gray-100 dark:bg-gray-800 dark:border-gray-700">
-                            @foreach ($this->modelosDisponiveis() as $id => $descricao)
+                        {{-- Campo livre, e não select: modelo novo da Anthropic entra em
+                             produção digitando o id, sem esperar atualização do pacote. A
+                             lista do config vira sugestão do datalist. --}}
+                        <datalist id="claudinho-modelos">
+                            @foreach ($this->modelosSugeridos() as $id => $descricao)
                                 <option value="{{ $id }}">{{ $descricao }}</option>
                             @endforeach
-                        </select>
+                        </datalist>
+
+                        {{-- text-base no mobile pelo mesmo motivo do campo de pergunta: abaixo
+                             de 16px o Safari do iOS dá zoom ao focar e não desfaz. --}}
+                        <input wire:model="modelo" id="claudinho-modelo" list="claudinho-modelos"
+                            type="text" autocomplete="off" spellcheck="false"
+                            placeholder="claude-sonnet-5"
+                            class="w-full font-mono text-base border-gray-300 rounded-md sm:text-sm focus:border-sky-500 focus:ring-sky-500 dark:text-gray-100 dark:bg-gray-800 dark:border-gray-700 dark:placeholder-gray-500">
 
                         @error('modelo')
                             <span class="text-xs text-red-600 dark:text-red-400">{{ $message }}</span>
                         @enderror
+
+                        <span class="text-xs text-gray-500 dark:text-gray-400">
+                            Escreva o id exatamente como a Anthropic publica, em minúsculas —
+                            <span class="font-mono">claude-sonnet-5</span>,
+                            <span class="font-mono">claude-opus-5</span>,
+                            <span class="font-mono">claude-haiku-4-5</span>. Id errado só aparece
+                            como erro na primeira pergunta.
+                        </span>
                     </section>
 
                     <section class="flex flex-col gap-1.5">

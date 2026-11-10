@@ -220,9 +220,10 @@ leves **por resposta** — não por render de tela: uma que traz de uma vez tudo
 Sem migration rodada, sem driver de banco ou sem conexão, tudo cai no `config`/`.env` em
 silêncio, e o chat continua funcionando.
 
-O select de modelos vem de `config('claudinho.modelos')` — é só a lista da UI, edite à
-vontade. Um modelo gravado que saiu da lista continua selecionável, para o select não trocar
-o modelo de produção sozinho.
+O modelo é um campo de texto: escreva o id como a Anthropic publica (`claude-sonnet-5`,
+`claude-opus-5`, `claude-haiku-4-5`), inclusive um lançado depois desta versão do pacote. A
+validação só barra o que a API recusaria de saída — espaço, maiúscula, acento. O que está em
+`config('claudinho.modelos')` vira sugestão de digitação do campo; edite à vontade.
 
 Raciocínio adaptativo e `effort` só existem da geração 4.6 em diante. Em Haiku 4.5 e
 anteriores os dois campos nem entram no payload — a API recusa a requisição inteira quando

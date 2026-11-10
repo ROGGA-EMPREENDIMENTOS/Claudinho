@@ -247,14 +247,33 @@ it('grava na mesma linha em vez de recriar o registro', function () {
         ->and(DB::table('claudinho_configuracoes')->where('chave', 'model')->count())->toBe(1);
 });
 
-it('mantém selecionável um modelo fora da lista do config', function () {
+it('grava modelo que não está na lista de sugestões do config', function () {
     comoAdmin();
-    Configuracao::definir('model', 'claude-fable-5');
 
-    $disponiveis = Livewire::test(Configuracoes::class)->instance()->modelosDisponiveis();
+    // Lançamento da Anthropic entra em produção pelo campo de texto, sem esperar
+    // uma versão do pacote com o id na lista.
+    Livewire::test(Configuracoes::class)
+        ->set('modelo', 'claude-modelo-que-ainda-nao-existe-9')
+        ->call('salvar')
+        ->assertHasNoErrors();
 
-    expect($disponiveis)->toHaveKey('claude-fable-5')
-        ->and(array_key_first($disponiveis))->toBe('claude-fable-5');
+    expect(Configuracao::valor('model'))->toBe('claude-modelo-que-ainda-nao-existe-9')
+        ->and(Livewire::test(Configuracoes::class)->instance()->modelosSugeridos())
+        ->not->toHaveKey('claude-modelo-que-ainda-nao-existe-9');
+});
+
+it('recusa modelo com formato que a API nunca aceitaria', function () {
+    comoAdmin();
+    Configuracao::definir('model', 'claude-sonnet-5');
+
+    // Espaço e maiúscula na tela viram 400 na primeira pergunta — longe daqui,
+    // e sem dizer a quem digitou o que estava errado.
+    Livewire::test(Configuracoes::class)
+        ->set('modelo', 'Claude Sonnet 5')
+        ->call('salvar')
+        ->assertHasErrors(['modelo' => 'regex']);
+
+    expect(Configuracao::valor('model'))->toBe('claude-sonnet-5');
 });
 
 /**

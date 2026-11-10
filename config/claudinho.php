@@ -21,8 +21,9 @@ return [
     // de exigir raciocínio mais profundo sobre as regras de negócio.
     'model' => env('ANTHROPIC_MODEL', 'claude-sonnet-5'),
 
-    // Opções oferecidas no select da tela de configurações. É só a lista da UI: o
-    // modelo em uso é o gravado em tela, ou este 'model' acima como fallback.
+    // Sugestões oferecidas no campo de modelo da tela de configurações. É só atalho
+    // de digitação: o campo é livre, e o modelo em uso é o gravado em tela, ou este
+    // 'model' acima como fallback.
     'modelos' => [
         'claude-sonnet-5' => 'Sonnet 5 — padrão: melhor equilíbrio custo/capacidade',
         'claude-opus-5' => 'Opus 5 — mais capaz em raciocínio, custo mais alto',
