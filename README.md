@@ -79,16 +79,31 @@ Sem rodar, nada quebra: o endpoint continua respondendo e o arquivamento falha e
 log — mas o histórico segue sumindo como sumia. A tela do arquivo avisa que a tabela não
 existe, em vez de abrir vazia.
 
-O config **não** precisa ser republicado: `historico.arquivar` é chave nova e o
-`mergeConfigFrom` entrega o padrão (ligado) a quem já tem o `config/claudinho.php` no
-repositório.
+Sobre o config publicado, **cuidado com um detalhe do Laravel**: o `mergeConfigFrom` é
+**raso**. Se o seu `config/claudinho.php` foi publicado da 2.0 ou da 2.1, ele já tem um bloco
+`historico` próprio — e esse bloco substitui o do pacote inteiro, de modo que `arquivar` e
+`rota` simplesmente não existem ali. O `arquivar` sobrevive porque o código tem o padrão
+embutido (`config('claudinho.historico.arquivar', true)`), mas o **`rota` precisa ser escrito
+à mão** no bloco publicado:
+
+```php
+'historico' => [
+    // ... o que já estava
+    'rota' => env('CLAUDINHO_ROTA_ARQUIVO', 'claudinho.arquivo'),
+],
+```
+
+Quem publicou o config **antes da 2.0** não tem o bloco `historico` nenhum, e aí o
+`mergeConfigFrom` entrega a seção inteira do pacote — nada a fazer.
 
 Quem publicou as views ganha `livewire/arquivo.blade.php` só com o `--force`. **Republicar
 sobrescreve as suas edições** — guarde o diff antes se você customizou alguma view.
 
-A tela nova não aparece sozinha: é um componente, e você escolhe em que rota ela entra. Para
-o **relógio do header** levar até ela, defina `historico.rota` — sem isso ele continua
-abrindo o painel ao lado, como na 2.1. Ver [Arquivo de conversas](#arquivo-de-conversas).
+A tela nova não aparece sozinha: é um componente, e você escolhe em que rota ela entra.
+Nomeie a rota `claudinho.arquivo` e o **relógio do header** passa a levar até ela sem mais
+configuração; com outro nome, diga qual em `historico.rota`. Sem rota criada, o relógio
+continua abrindo o painel ao lado, como na 2.1. Ver
+[Arquivo de conversas](#arquivo-de-conversas).
 
 ### Atualizando da 1.x para a 2.0
 
@@ -492,9 +507,9 @@ layout, o menu e o middleware da sua aplicação é você.
 
 ```php
 // routes/web.php
-Route::get('/assistente/arquivo', fn () => view('arquivo'))
+Route::get('/claudinho/arquivo', fn () => view('arquivo'))
     ->middleware(['auth', 'can:claudinho_admin'])
-    ->name('assistente.arquivo');
+    ->name('claudinho.arquivo');   // este nome é o padrão: o relógio do header acha sozinho
 ```
 
 ```blade
@@ -508,23 +523,30 @@ Route::get('/assistente/arquivo', fn () => view('arquivo'))
 @endsection
 ```
 
-E aponte o **relógio do header** para ela, no config:
+**Nomeando a rota `claudinho.arquivo`, o relógio do header acha sozinho** — é o padrão de
+`historico.rota`, e não é preciso configurar nada. O exemplo acima já usa esse nome.
+
+O relógio vira **link** para a tela do arquivo, e o painel ao lado da caixa de conversa
+deixa de abrir — são duas telas para a mesma pergunta, e a do arquivo responde mais. É link
+de verdade, com `href`: abrir em outra aba, copiar o endereço e o meio-clique funcionam como
+se espera de algo que muda de página.
+
+Se a sua rota tem outro nome, diga qual — vale nome ou caminho:
 
 ```php
 'historico' => [
-    'rota' => 'assistente.arquivo',   // nome de rota, ou '/assistente/arquivo'
+    'rota' => 'assistente.arquivo',   // ou '/assistente/arquivo'
 ],
 ```
 
-Com isso o relógio vira **link** para a tela do arquivo, e o painel ao lado da caixa de
-conversa deixa de abrir — são duas telas para a mesma pergunta, e a do arquivo responde
-mais. É link de verdade, com `href`: abrir em outra aba, copiar o endereço e o meio-clique
-funcionam como se espera de algo que muda de página.
+```
+CLAUDINHO_ROTA_ARQUIVO=assistente.arquivo
+```
 
-Com a chave vazia o relógio continua abrindo o painel ao lado, como até a 2.1. O pacote não
-tem como adivinhar a rota — quem monta o componente é você —, e um relógio que sumisse
-sozinho no update seria pior que um que continua abrindo o painel. Nome de rota que não
-existe também cai no painel: config errado não derruba o header de quem só queria conversar.
+**Quem não criou rota nenhuma não perde nada:** nome que não existe cai no painel ao lado,
+como até a 2.1. É o mesmo caminho de um nome escrito errado — config equivocado não derruba
+o header de quem só queria conversar. Para ficar no painel mesmo tendo a rota, esvazie a
+chave (`'rota' => ''`), que é dizer a escolha em voz alta.
 
 O `can` da rota é cinto e suspensório: o componente recusa sozinho, no mount e em toda ação.
 **O gate é o mesmo do painel do histórico** (`historico.permissao`, caindo em

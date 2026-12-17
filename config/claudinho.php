@@ -79,21 +79,27 @@ return [
         // Para onde o RELÓGIO do header leva. Nome de rota ('assistente.arquivo') ou
         // caminho ('/assistente/arquivo').
         //
-        // Com isto definido, o relógio vira link para a tela do arquivo
-        // (`<livewire:claudinho.arquivo />`) e o painel ao lado da caixa de conversa
-        // deixa de abrir. É a configuração recomendada desde a 2.2: a tela do arquivo
-        // mostra tudo o que o painel mostrava — inclusive a conversa em andamento de
-        // cada número — e mais o que foi dito nas conversas anteriores, que o painel
-        // nunca alcançou.
+        // Apontando para uma rota que EXISTE, o relógio vira link para a tela do
+        // arquivo (`<livewire:claudinho.arquivo />`) e o painel ao lado da caixa de
+        // conversa deixa de abrir. É a configuração recomendada desde a 2.2: a tela do
+        // arquivo mostra tudo o que o painel mostrava — inclusive a conversa em
+        // andamento de cada número — e mais o que foi dito nas conversas anteriores,
+        // que o painel nunca alcançou.
         //
-        // Vazio mantém o painel ao lado, que era o comportamento até a 2.1. O pacote
-        // não tem como adivinhar a rota: quem monta o componente numa página é a
-        // aplicação, e um relógio que some sozinho no update seria pior que um que
-        // continua abrindo o painel.
+        // O padrão é um nome que o pacote NÃO registra: a rota é da aplicação, porque
+        // o layout, o menu e o middleware da página são dela. Nomeie assim e o relógio
+        // acha sozinho:
         //
-        // Nome de rota que não existe também cai no painel — config errado não
-        // derruba o header do chat.
-        'rota' => env('CLAUDINHO_ROTA_ARQUIVO'),
+        //     Route::get('/claudinho/arquivo', fn () => view('claudinho.arquivo'))
+        //         ->name('claudinho.arquivo')
+        //         ->middleware('can:claudinho_admin');
+        //
+        // Quem não criou rota nenhuma não perde nada: nome inexistente cai no painel
+        // ao lado, que era o comportamento até a 2.1. É o mesmo caminho de um nome
+        // errado — config equivocado não derruba o header de quem só queria conversar.
+        //
+        // Vazio ('') desliga o link de propósito e força o painel.
+        'rota' => env('CLAUDINHO_ROTA_ARQUIVO', 'claudinho.arquivo'),
 
         // Gate exigido para abrir o histórico. Vazio NÃO libera geral: cai em
         // `permissao_admin`, que é o mais restritivo dos dois. Defina aqui só para

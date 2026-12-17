@@ -1,5 +1,29 @@
 # Changelog
 
+## v2.2.1
+
+### Mudado
+
+- **`historico.rota` nasce apontando para `claudinho.arquivo`.** Era `env()` sem padrão, e o
+  efeito era que quem seguia o README à risca — criava a rota, montava a tela — ainda ficava
+  com o relógio do header abrindo o painel antigo até lembrar de escrever a variável. Agora
+  o nome padrão é o mesmo que o README sugere, e a rota é achada sozinha.
+
+  O padrão aponta para um nome que o pacote **não** registra, e isso é de propósito: a rota é
+  da aplicação, porque o layout, o menu e o middleware da página são dela. O `Route::has()`
+  que já existia é o que torna isso inofensivo — nome inexistente cai no painel ao lado,
+  exatamente como antes, então quem não montou a tela não perde o histórico. `'rota' => ''`
+  continua forçando o painel, que é dizer a escolha em voz alta.
+
+### Corrigido
+
+- **O README dizia que o config publicado não precisava ser mexido, e isso só vale para quem
+  publicou antes da 2.0.** O `mergeConfigFrom` do Laravel é raso: um `config/claudinho.php`
+  publicado da 2.0 ou da 2.1 já tem bloco `historico` próprio, e ele substitui o do pacote
+  inteiro — `rota` e `arquivar` não chegam lá. O `arquivar` sobrevive porque o código carrega
+  o padrão embutido; o `rota` precisa ser escrito à mão no bloco publicado, e agora o README
+  diz isso com o trecho a copiar.
+
 ## v2.2.0
 
 ### Adicionado

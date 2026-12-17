@@ -534,10 +534,35 @@ it('cai no painel ao lado quando o nome da rota não existe', function () {
         ->assertSet('historicoAberto', true);
 });
 
-it('mantém o painel ao lado para quem não configurou rota nenhuma', function () {
+it('acha a rota padrão sem ninguém configurar nada', function () {
     comoAdmin();
 
+    // O padrão do config é um nome que o PACOTE não registra — a rota é da
+    // aplicação. Quem a nomeia assim ganha o link sem mexer em config nenhum.
+    Route::get('/claudinho/arquivo', fn () => 'ok')->name('claudinho.arquivo');
+
+    Livewire::test(Chat::class)
+        ->assertSee('aria-label="Arquivo de conversas"', false)
+        ->assertDontSee('wire:click="alternarHistorico"', false);
+});
+
+it('mantém o painel ao lado para quem não criou a rota padrão', function () {
+    comoAdmin();
+
+    // Nome padrão apontando para rota que não existe cai no painel, igual a um nome
+    // errado: quem não montou a tela não pode perder o histórico por causa disso.
     Livewire::test(Chat::class)
         ->assertSee('wire:click="alternarHistorico"', false)
         ->assertDontSee('aria-label="Arquivo de conversas"', false);
+});
+
+it('respeita a rota esvaziada de propósito', function () {
+    comoAdmin();
+
+    Route::get('/claudinho/arquivo', fn () => 'ok')->name('claudinho.arquivo');
+    config()->set('claudinho.historico.rota', '');
+
+    // Vazio é escolha, e não ausência: quem prefere o painel diz isso apagando a
+    // chave, e o link some mesmo com a rota existindo.
+    Livewire::test(Chat::class)->assertSee('wire:click="alternarHistorico"', false);
 });
