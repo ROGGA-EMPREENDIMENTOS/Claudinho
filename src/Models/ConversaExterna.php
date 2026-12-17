@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Rogga\Claudinho\Canal;
 use Rogga\Claudinho\Conversa;
+use Rogga\Claudinho\Exibicao;
 
 /**
  * A conversa de um canal externo (WhatsApp e afins), que não tem estado de Livewire
@@ -21,6 +22,7 @@ use Rogga\Claudinho\Conversa;
  * @property string $identificador
  * @property int $user_id
  * @property array<string, mixed> $estado
+ * @property Carbon|null $iniciada_em
  * @property Carbon $expira_em
  * @property Carbon|null $confirmar_ate
  */
@@ -28,10 +30,13 @@ class ConversaExterna extends Model
 {
     protected $table = 'claudinho_conversas';
 
-    protected $fillable = ['canal', 'identificador', 'user_id', 'estado', 'expira_em', 'confirmar_ate'];
+    protected $fillable = ['canal', 'identificador', 'user_id', 'estado', 'iniciada_em', 'expira_em', 'confirmar_ate'];
 
     protected $casts = [
         'estado' => 'array',
+        // Quando ESTA conversa começou, que não é o created_at: a linha é uma por
+        // canal+identificador e sobrevive a todas as conversas daquele número.
+        'iniciada_em' => 'datetime',
         'expira_em' => 'datetime',
         // Sem este cast o valor volta do banco como string e o isPast() da checagem
         // de prazo estoura — 500 em toda resposta de confirmação.
@@ -80,14 +85,80 @@ class ConversaExterna extends Model
                 && $conversa->user_id === $usuarioId
                 && $conversa->confirmar_ate !== null;
 
+            // O que vai ser zerado logo abaixo é gravado ANTES de sumir. Era aqui
+            // que o histórico acabava: o `minutos_inatividade` existe para cortar o
+            // CONTEXTO que vai à API — histórico de horas atrás confunde o modelo e
+            // encarece a resposta —, e de quebra apagava o que tinha sido dito.
+            // Cortar o contexto continua certo; apagar o registro nunca foi parte do
+            // pedido.
+            //
+            // Vencida é inatividade mesmo quando o usuário também mudou: o que
+            // encerrou a conversa foi o silêncio, e a troca só impede que ela
+            // continue. Trocar sem ter vencido é o outro caso, e aí o motivo é a
+            // troca.
+            if ($conversa->exists) {
+                $conversa->arquivar($conversa->venceu()
+                    ? ConversaArquivada::INATIVIDADE
+                    : ConversaArquivada::TROCA_DE_USUARIO);
+            }
+
             $conversa->fill([
                 'user_id' => $usuarioId,
                 'estado' => [],
+                'iniciada_em' => now(),
                 'confirmar_ate' => null,
             ]);
         }
 
         return $conversa->renovar();
+    }
+
+    /**
+     * Copia a conversa para o arquivo definitivo e devolve a linha gravada.
+     *
+     * Chamado por quem está prestes a DESTRUIR o estado — o emAndamento() antes de
+     * zerar, o endpoint de reiniciar e a faxina antes de apagar —, e nunca pelo
+     * guardar(): arquivar a cada mensagem gravaria uma cópia por fala.
+     *
+     * Conversa sem mensagem nenhuma não vai: é a linha que o emAndamento() acabou de
+     * criar, ou uma já arquivada e zerada. Sem este corte, todo primeiro "oi" de um
+     * número novo deixaria uma conversa vazia no arquivo, e a faxina arquivaria de
+     * novo o que o vencimento já tinha arquivado.
+     *
+     * rescue() porque o chamador mais quente é o endpoint, uma vez por mensagem
+     * recebida: a migration do arquivo pode não ter rodado na aplicação que acabou de
+     * atualizar o pacote, e falhar aqui derrubaria a resposta ao cliente por causa do
+     * registro da conversa ANTERIOR. O erro vai para o log pelo report padrão do
+     * rescue, que é o que separa isto de engolir a falha.
+     */
+    public function arquivar(string $motivo): ?ConversaArquivada
+    {
+        if (! $this->exists || ! (bool) config('claudinho.historico.arquivar', true)) {
+            return null;
+        }
+
+        $estado = (array) $this->estado;
+        $mensagens = (array) ($estado['mensagens'] ?? []);
+
+        if ($mensagens === []) {
+            return null;
+        }
+
+        return rescue(fn (): ConversaArquivada => ConversaArquivada::query()->create([
+            'canal' => (string) $this->canal,
+            'identificador' => (string) $this->identificador,
+            'user_id' => (int) $this->user_id,
+            'estado' => $estado,
+            // Gravadas, e não lidas do JSON quando a lista abrir: ver o scopeResumo.
+            'falas' => Exibicao::falas($mensagens),
+            'previa' => Exibicao::ultimaFala($mensagens) ?: null,
+            'motivo' => $motivo,
+            'iniciada_em' => $this->iniciada_em,
+            // A última atividade, que é quando a conversa de fato acabou — e não o
+            // agora, que é quando alguém passou por aqui para arquivá-la. A faxina
+            // roda dias depois, e os dois carimbos seriam bem diferentes.
+            'encerrada_em' => $this->updated_at,
+        ]), null);
     }
 
     public function venceu(): bool

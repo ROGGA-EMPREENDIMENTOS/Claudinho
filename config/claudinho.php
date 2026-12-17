@@ -76,6 +76,25 @@ return [
         // Deixe false para o relógio nem aparecer no header.
         'habilitado' => true,
 
+        // Para onde o RELÓGIO do header leva. Nome de rota ('assistente.arquivo') ou
+        // caminho ('/assistente/arquivo').
+        //
+        // Com isto definido, o relógio vira link para a tela do arquivo
+        // (`<livewire:claudinho.arquivo />`) e o painel ao lado da caixa de conversa
+        // deixa de abrir. É a configuração recomendada desde a 2.2: a tela do arquivo
+        // mostra tudo o que o painel mostrava — inclusive a conversa em andamento de
+        // cada número — e mais o que foi dito nas conversas anteriores, que o painel
+        // nunca alcançou.
+        //
+        // Vazio mantém o painel ao lado, que era o comportamento até a 2.1. O pacote
+        // não tem como adivinhar a rota: quem monta o componente numa página é a
+        // aplicação, e um relógio que some sozinho no update seria pior que um que
+        // continua abrindo o painel.
+        //
+        // Nome de rota que não existe também cai no painel — config errado não
+        // derruba o header do chat.
+        'rota' => env('CLAUDINHO_ROTA_ARQUIVO'),
+
         // Gate exigido para abrir o histórico. Vazio NÃO libera geral: cai em
         // `permissao_admin`, que é o mais restritivo dos dois. Defina aqui só para
         // dar o histórico a quem NÃO administra o resto — um supervisor de
@@ -93,6 +112,21 @@ return [
         // resolver da aplicação, uma chamada por conversa. Por isso a busca por nome
         // varre só as mais recentes, e a tela avisa quando bateu neste teto.
         'varredura' => 200,
+
+        // Conversa encerrada vai para o ARQUIVO em vez de sumir.
+        //
+        // A `claudinho_conversas` tem uma linha por número, reaproveitada com o
+        // estado zerado a cada silêncio longo — e era ali que o que tinha sido dito
+        // acabava. O `api.minutos_inatividade` existe para cortar o CONTEXTO que vai
+        // à API, não para apagar o registro; com isto ligado ele volta a fazer só a
+        // primeira coisa, e a conversa inteira fica na
+        // `claudinho_conversas_arquivadas`, para sempre, para consulta na tela do
+        // arquivo (`<livewire:claudinho.arquivo />`).
+        //
+        // false faz o pacote voltar a perder o que foi dito. Exige
+        // `php artisan migrate`; sem a tabela, o arquivamento falha em silêncio no
+        // log e a conversa segue normalmente.
+        'arquivar' => true,
 
     ],
 

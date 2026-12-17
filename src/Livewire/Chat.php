@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Rogga\Claudinho\Livewire;
 
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -318,12 +319,52 @@ class Chat extends Component
     }
 
     /**
+     * Para onde o relógio leva, ou null quando ele abre o painel ao lado.
+     *
+     * O pacote não registra página web nenhuma — quem monta a tela do arquivo numa
+     * rota é a aplicação —, então a única forma de o relógio saber o destino é o
+     * config dizer. Aceita nome de rota ou caminho, porque das duas formas se escreve
+     * um link e nenhuma delas é a óbvia para quem está configurando.
+     *
+     * Rota inexistente devolve null em vez de estourar: um nome errado no config não
+     * pode derrubar o header de quem só queria conversar. Rota que EXISTE mas exige
+     * parâmetro vai para o log pelo rescue — ali houve uma escolha, e ela está errada.
+     */
+    public function urlDoHistorico(): ?string
+    {
+        $rota = trim((string) config('claudinho.historico.rota', ''));
+
+        if ($rota === '') {
+            return null;
+        }
+
+        if (str_starts_with($rota, '/') || str_contains($rota, '://')) {
+            return $rota;
+        }
+
+        if (! Route::has($rota)) {
+            return null;
+        }
+
+        return rescue(fn (): string => route($rota), null);
+    }
+
+    /**
      * Abre e fecha o painel. Revalida o gate porque `wire:click` é chamada do
      * cliente: botão ausente no HTML não é autorização.
+     *
+     * Com a rota do arquivo configurada o painel não abre mais por aqui: o relógio
+     * virou link, e deixar o método funcionando daria duas telas de histórico vivas
+     * na mesma instalação — uma pelo botão, outra por um `$wire.call()` que sobrou de
+     * um morph antigo.
      */
     public function alternarHistorico(): void
     {
         abort_unless($this->podeVerHistorico(), 403);
+
+        if ($this->urlDoHistorico() !== null) {
+            return;
+        }
 
         $this->historicoAberto = ! $this->historicoAberto;
     }

@@ -121,7 +121,7 @@
                     // flutuante vive.
                     'sm:flex-row-reverse' => $aEsquerda,
                 ])>
-                @if ($historicoAberto && $this->podeVerHistorico())
+                @if ($historicoAberto && $this->podeVerHistorico() && $this->urlDoHistorico() === null)
                     {{-- Ao lado só a partir do lg: abaixo disso, card mais coluna de
                          histórico não deixa largura utilizável para nenhum dos dois, e
                          o histórico cobre o painel até o X devolver a conversa. --}}
@@ -208,7 +208,7 @@
         <div class="relative flex items-stretch gap-3">
             @include('claudinho::livewire.partials.card', ['flutuante' => false])
 
-            @if ($historicoAberto && $this->podeVerHistorico())
+            @if ($historicoAberto && $this->podeVerHistorico() && $this->urlDoHistorico() === null)
                 {{-- Abaixo do lg não há largura para os dois lado a lado — o histórico
                      cobre o card, como faz no flutuante.
 

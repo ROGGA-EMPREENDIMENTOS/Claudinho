@@ -15,6 +15,7 @@ use Rogga\Claudinho\Http\ClienteHttp;
 use Rogga\Claudinho\Http\Controllers\ConversaController;
 use Rogga\Claudinho\Http\Middleware\AutenticaCanal;
 use Rogga\Claudinho\Http\Middleware\InterpretaMidia;
+use Rogga\Claudinho\Livewire\Arquivo;
 use Rogga\Claudinho\Livewire\Chat;
 use Rogga\Claudinho\Livewire\Configuracoes;
 use Rogga\Claudinho\Livewire\Historico;
@@ -57,6 +58,9 @@ class ClaudinhoServiceProvider extends ServiceProvider
         Livewire::component('claudinho.chat', Chat::class);
         Livewire::component('claudinho.configuracoes', Configuracoes::class);
         Livewire::component('claudinho.historico', Historico::class);
+        // Tela inteira, e não painel do chat: a aplicação põe numa rota dela. Ver a
+        // classe.
+        Livewire::component('claudinho.arquivo', Arquivo::class);
         Blade::component('claudinho::grafico', Grafico::class);
 
         $this->registraRotas();

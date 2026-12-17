@@ -105,27 +105,55 @@
                 @endif
 
                 @if ($this->podeVerHistorico())
+                    @php($urlDoHistorico = $this->urlDoHistorico())
+
                     {{-- Relógio e não lista: o que a pessoa procura ali é "a conversa de
-                         ontem", e a ordem da lista é a do tempo. O mesmo botão fecha, e é o
-                         aria-expanded que conta isso a quem não vê o painel abrir. --}}
-                    <button type="button" wire:click="alternarHistorico"
-                        aria-expanded="{{ $historicoAberto ? 'true' : 'false' }}"
-                        title="{{ $historicoAberto ? 'Fechar o histórico' : 'Histórico de conversas' }}"
-                        aria-label="{{ $historicoAberto ? 'Fechar o histórico' : 'Histórico de conversas' }}"
-                        @class([
-                            'inline-flex items-center justify-center w-8 h-8 transition border rounded-md shrink-0 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-1 dark:focus:ring-offset-gray-900',
-                            'text-gray-500 bg-white border-gray-300 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-400 dark:bg-gray-900 dark:border-gray-700 dark:hover:bg-gray-800 dark:hover:text-white' => !$historicoAberto,
-                            // Aberto o botão fica marcado: é o único do header que deixa
-                            // algo na tela depois do clique, e sem a marca o segundo clique
-                            // parece não ter feito nada.
-                            'text-sky-700 bg-sky-50 border-sky-300 dark:text-sky-300 dark:bg-sky-950 dark:border-sky-800' => $historicoAberto,
-                        ])>
-                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-                            stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-                        </svg>
-                    </button>
+                         ontem", e a ordem da lista é a do tempo.
+
+                         Com `historico.rota` configurada o relógio é um LINK para a tela do
+                         arquivo, e não o botão que abre o painel ao lado. São duas telas
+                         para a mesma pergunta — e a do arquivo responde mais, porque mostra
+                         também o que foi dito nas conversas anteriores de cada número.
+
+                         Link de verdade, com href, e não um wire:click que redireciona:
+                         abrir em outra aba, copiar o endereço e o meio-clique são o que se
+                         espera de algo que muda de página. Sem wire:navigate de propósito —
+                         a tela de destino é da aplicação, com o layout dela, e trocar o
+                         corpo da página por baixo de um layout que o pacote não conhece é
+                         decisão que não cabe aqui. --}}
+                    @if ($urlDoHistorico !== null)
+                        <a href="{{ $urlDoHistorico }}" title="Arquivo de conversas"
+                            aria-label="Arquivo de conversas"
+                            class="inline-flex items-center justify-center w-8 h-8 text-gray-500 transition bg-white border border-gray-300 rounded-md shrink-0 hover:bg-gray-50 hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-1 dark:text-gray-400 dark:bg-gray-900 dark:border-gray-700 dark:hover:bg-gray-800 dark:hover:text-white dark:focus:ring-offset-gray-900">
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                                stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                            </svg>
+                        </a>
+                    @else
+                        {{-- Sem rota configurada sobra o painel ao lado, que era o
+                             comportamento até a 2.1. O mesmo botão fecha, e é o
+                             aria-expanded que conta isso a quem não vê o painel abrir. --}}
+                        <button type="button" wire:click="alternarHistorico"
+                            aria-expanded="{{ $historicoAberto ? 'true' : 'false' }}"
+                            title="{{ $historicoAberto ? 'Fechar o histórico' : 'Histórico de conversas' }}"
+                            aria-label="{{ $historicoAberto ? 'Fechar o histórico' : 'Histórico de conversas' }}"
+                            @class([
+                                'inline-flex items-center justify-center w-8 h-8 transition border rounded-md shrink-0 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-1 dark:focus:ring-offset-gray-900',
+                                'text-gray-500 bg-white border-gray-300 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-400 dark:bg-gray-900 dark:border-gray-700 dark:hover:bg-gray-800 dark:hover:text-white' => !$historicoAberto,
+                                // Aberto o botão fica marcado: é o único do header que deixa
+                                // algo na tela depois do clique, e sem a marca o segundo clique
+                                // parece não ter feito nada.
+                                'text-sky-700 bg-sky-50 border-sky-300 dark:text-sky-300 dark:bg-sky-950 dark:border-sky-800' => $historicoAberto,
+                            ])>
+                            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
+                                stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
+                            </svg>
+                        </button>
+                    @endif
                 @endif
 
                 @if ($this->podeAdministrar())

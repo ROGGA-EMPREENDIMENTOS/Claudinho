@@ -31,6 +31,10 @@ consultas do seu sistema — e o pacote garante que o modelo só veja o que o us
   clicar num identificador abre a conversa inteira numa segunda coluna, ao lado da lista.
   Busca por número ou por nome, atrás do gate de administração.
   Ver [Histórico de conversas](#histórico-de-conversas).
+- **Arquivo definitivo das conversas** — conversa encerrada não some mais: o prazo de
+  inatividade passou a cortar só o contexto que vai à API, e o que foi dito fica guardado
+  para sempre, numa tela própria de três colunas (contato → conversa → mensagens), para onde
+  o relógio do header leva. Ver [Arquivo de conversas](#arquivo-de-conversas).
 - **Card na página ou chat flutuante** — o mesmo componente serve de tela dedicada ou de
   botão fixo num canto do layout, aberto em painel. Ver [Chat flutuante](#chat-flutuante).
 - **Endpoint HTTP** — o mesmo assistente por API, para WhatsApp e outros canais externos,
@@ -57,6 +61,34 @@ O `claudinho-assets` copia os PNGs do logo para `public/vendor/claudinho`. Sem e
 aparece com imagem quebrada — ou defina `'logo' => false` no config para exibir só o título.
 Como é arquivo em `public/`, republique a cada `composer update` do pacote (vale colocar
 `@php artisan vendor:publish --tag=claudinho-assets --force` no `post-update-cmd`).
+
+### Atualizando da 2.1 para a 2.2
+
+```bash
+composer update rogga/claudinho
+php artisan migrate
+php artisan vendor:publish --tag=claudinho-views --force   # SÓ se você publicou as views
+```
+
+O `migrate` é obrigatório desta vez: são duas migrations novas — a tabela
+`claudinho_conversas_arquivadas` e a coluna `iniciada_em` na `claudinho_conversas`, que é o
+que diz quando a conversa em andamento começou (o `created_at` não serve: a linha é uma por
+número e sobrevive a todas as conversas dele).
+
+Sem rodar, nada quebra: o endpoint continua respondendo e o arquivamento falha em silêncio no
+log — mas o histórico segue sumindo como sumia. A tela do arquivo avisa que a tabela não
+existe, em vez de abrir vazia.
+
+O config **não** precisa ser republicado: `historico.arquivar` é chave nova e o
+`mergeConfigFrom` entrega o padrão (ligado) a quem já tem o `config/claudinho.php` no
+repositório.
+
+Quem publicou as views ganha `livewire/arquivo.blade.php` só com o `--force`. **Republicar
+sobrescreve as suas edições** — guarde o diff antes se você customizou alguma view.
+
+A tela nova não aparece sozinha: é um componente, e você escolhe em que rota ela entra. Para
+o **relógio do header** levar até ela, defina `historico.rota` — sem isso ele continua
+abrindo o painel ao lado, como na 2.1. Ver [Arquivo de conversas](#arquivo-de-conversas).
 
 ### Atualizando da 1.x para a 2.0
 
@@ -310,6 +342,10 @@ Para um header mais enxuto, `'sobre' => false` no config tira o botão — e a j
 
 ## Histórico de conversas
 
+> Desde a 2.2, com `historico.rota` definida, o relógio **leva à tela do arquivo** e este
+> painel não abre mais. O painel continua no pacote, e é o que o relógio faz sem a chave.
+> Ver [Arquivo de conversas](#arquivo-de-conversas).
+
 O **relógio** no header abre um painel **ao lado da caixa de conversa** — não por cima dela.
 O painel cresce com o que está aberto: só a lista ocupa 16 rem, e a conversa escolhida abre
 numa **segunda coluna** de 22 rem ao lado dela.
@@ -422,11 +458,144 @@ Conversa parada esperando confirmação mostra a frase da pendência como aviso 
 par confirmar/cancelar do chat. Quem decide está do outro lado, no aplicativo de mensagens; um
 botão aqui executaria a alteração em nome dele.
 
-### O que o histórico não alcança
+### O que o painel mostra é só o agora
 
-A faxina do `claudinho:limpar-conversas` apaga conversas vencidas, e o que ela apagou não
-está mais aqui. Se o histórico tem valor de registro para a sua operação, revise o `--dias`
-do agendamento — ou tire o comando do schedule.
+Cada número tem **uma** linha na `claudinho_conversas`, e ela é a conversa em andamento. O
+que foi dito nas conversas anteriores daquele número não está neste painel — está no
+**arquivo**, logo abaixo.
+
+## Arquivo de conversas
+
+> A partir da 2.2. Exige `php artisan migrate`.
+
+O `api.minutos_inatividade` existe para **cortar o contexto** que vai à API: histórico de
+horas atrás confunde o modelo e encarece cada resposta. Até a 2.1 ele fazia uma segunda
+coisa que ninguém pediu — **apagava o que tinha sido dito**, porque a linha da conversa era
+reaproveitada com o estado zerado. Eram três os caminhos que destruíam o registro:
+
+| Onde | O que acontecia | O que acontece agora |
+|---|---|---|
+| Silêncio maior que `minutos_inatividade` | A linha era reaproveitada com o estado zerado | A conversa vai para o arquivo, **depois** a linha é zerada |
+| `POST /claudinho/conversa/reiniciar` | A linha era apagada | Vai para o arquivo, depois é apagada |
+| `claudinho:limpar-conversas` | Apagava as vencidas | Arquiva cada uma, depois apaga |
+
+O contexto continua sendo cortado — é para isso que o prazo existe, e o modelo segue
+recomeçando do zero depois do silêncio. O que mudou é que **o registro fica**, na
+`claudinho_conversas_arquivadas`, sem prazo de validade.
+
+Para desligar e voltar ao comportamento anterior: `historico.arquivar => false`.
+
+### A tela
+
+É um componente, como o chat: o pacote não registra página web nenhuma, e quem sabe o
+layout, o menu e o middleware da sua aplicação é você.
+
+```php
+// routes/web.php
+Route::get('/assistente/arquivo', fn () => view('arquivo'))
+    ->middleware(['auth', 'can:claudinho_admin'])
+    ->name('assistente.arquivo');
+```
+
+```blade
+{{-- resources/views/arquivo.blade.php --}}
+@extends('layouts.app')
+
+@section('content')
+    <div class="h-[calc(100vh-8rem)]">
+        <livewire:claudinho.arquivo />
+    </div>
+@endsection
+```
+
+E aponte o **relógio do header** para ela, no config:
+
+```php
+'historico' => [
+    'rota' => 'assistente.arquivo',   // nome de rota, ou '/assistente/arquivo'
+],
+```
+
+Com isso o relógio vira **link** para a tela do arquivo, e o painel ao lado da caixa de
+conversa deixa de abrir — são duas telas para a mesma pergunta, e a do arquivo responde
+mais. É link de verdade, com `href`: abrir em outra aba, copiar o endereço e o meio-clique
+funcionam como se espera de algo que muda de página.
+
+Com a chave vazia o relógio continua abrindo o painel ao lado, como até a 2.1. O pacote não
+tem como adivinhar a rota — quem monta o componente é você —, e um relógio que sumisse
+sozinho no update seria pior que um que continua abrindo o painel. Nome de rota que não
+existe também cai no painel: config errado não derruba o header de quem só queria conversar.
+
+O `can` da rota é cinto e suspensório: o componente recusa sozinho, no mount e em toda ação.
+**O gate é o mesmo do painel do histórico** (`historico.permissao`, caindo em
+`permissao_admin`) — as duas telas mostram conversa de terceiros, e separar os dois gates
+criaria a combinação sem sentido de ver a conversa de hoje e não a de ontem. O
+`historico.habilitado` **não** vale aqui: aquilo esconde o relógio no header do chat, que é
+decisão de layout daquela tela.
+
+**A altura vem de quem colocou o componente** — ele usa `h-full` com piso de 34 rem. Dê
+altura ao container se quiser que as colunas rolem dentro da viewport.
+
+### Três colunas, porque são três níveis
+
+O painel do histórico tem duas colunas porque ali cada número tem uma conversa só. Aqui o
+mesmo número tem dezenas ao longo dos meses, e sem o nível do meio a lista viraria a mesma
+pessoa repetida trinta vezes antes de aparecer a segunda.
+
+```
+┌──────────────┬───────────────┬────────────────────────┐
+│   CONTATOS   │   CONVERSAS   │       A CONVERSA       │
+│ 47999.. (12) │ 05/12 14:03   │ ola                    │
+│ 47991.. (3)  │ 01/12 09:40   │ Olá! Eu...             │
+│ ▲ rola       │ ▲ rola        │ ▲ rola                 │
+└──────────────┴───────────────┴────────────────────────┘
+    20rem           21rem            o que sobrar
+```
+
+| Largura | O que aparece |
+|---|---|
+| `< lg` (1024) | **Uma coluna por vez**, com o caminho de volta no cabeçalho. |
+| `lg` – `xl` | **Duas**: a aberta e a anterior. |
+| `≥ xl` (1280) | **As três**. |
+
+A linha do contato traz o canal, o nome, quantas conversas ele teve, há quanto tempo foi a
+última e a prévia dela. A linha da conversa traz o **intervalo** (começo e fim), quantas
+falas houve, **por que ela encerrou** e a última fala. Clicar abre as mesmas bolhas do chat,
+com os mesmos rótulos de consulta e de alteração — e o mesmo aviso de pendência sem botão.
+
+A conversa **em andamento** aparece junto, no topo da lista daquele contato, marcada como
+tal. Quem consulta não distingue "a de agora" de "a de ontem", e obrigar alguém a procurar
+em duas telas conforme a hora do dia devolveria em navegação o problema que o arquivo veio
+resolver.
+
+### Por que a conversa encerrou
+
+| Motivo | O que significa |
+|---|---|
+| `inatividade` | Passou do `minutos_inatividade` sem ninguém falar. |
+| `troca_de_usuario` | O resolver passou a devolver outra pessoa para o mesmo número — o histórico anterior foi respondido sob outro escopo de permissão e não podia continuar. |
+| `reinicio` | O gateway chamou `/conversa/reiniciar`. |
+
+Não existe motivo "faxina": o `claudinho:limpar-conversas` arquiva o que encontra vencido, e
+essas conversas acabaram **por inatividade** — a faxina é só quando o registro foi varrido.
+
+### O que o arquivo custa
+
+A lista **não lê o JSON das conversas**: a prévia e a contagem de falas são colunas,
+gravadas na hora do arquivamento. O estado só é desserializado quando alguém abre uma
+conversa. Sem isso, abrir a tela baixaria alguns MB para escrever duas linhas por contato —
+e o arquivo só cresce.
+
+A paginação é explícita nos dois níveis (`historico.limite` por página, com "mostrar mais"),
+porque lista truncada em silêncio lê como lista inteira — e é assim que alguém conclui que
+uma conversa não existe.
+
+### Ainda não rodou o migrate?
+
+A tela diz isso, em vez de abrir vazia. E o **endpoint continua respondendo**: o
+arquivamento falha em silêncio no log e a conversa de quem está do outro lado segue normal —
+derrubar a resposta de agora por causa do registro da conversa anterior seria o pior dos dois
+mundos.
 
 ## Colocando na tela
 
@@ -643,6 +812,9 @@ mais do que ajuda, e encarece cada resposta. Agende a faxina das vencidas:
 ```php
 Schedule::command('claudinho:limpar-conversas')->daily();
 ```
+
+A faxina **arquiva antes de apagar**, e o prazo corta só o contexto que vai à API — o que foi
+dito fica guardado. Ver [Arquivo de conversas](#arquivo-de-conversas).
 
 ### Foto e vídeo
 

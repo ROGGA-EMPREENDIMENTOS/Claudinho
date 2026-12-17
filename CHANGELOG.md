@@ -1,5 +1,104 @@
 # Changelog
 
+## v2.2.0
+
+### Adicionado
+
+- **Arquivo definitivo das conversas, com tela própria.** O `api.minutos_inatividade` existe
+  para cortar o CONTEXTO que vai à API — histórico de horas atrás confunde o modelo e
+  encarece cada resposta — e, de quebra, apagava o que tinha sido dito: a
+  `claudinho_conversas` tem uma linha por canal+identificador, e ela era reaproveitada com o
+  estado zerado. Cortar o contexto continua certo; apagar o registro nunca foi parte do
+  pedido.
+
+  Eram três os caminhos que destruíam estado, e os três passaram a arquivar antes: o
+  `emAndamento()` quando o silêncio começa conversa nova, o `POST /conversa/reiniciar` e o
+  `claudinho:limpar-conversas`. A conversa inteira vai para a
+  `claudinho_conversas_arquivadas` — uma linha por conversa encerrada, sem unique e sem
+  prazo de validade. `historico.arquivar => false` volta ao comportamento anterior.
+
+  Não há motivo "faxina" entre os de encerramento (`inatividade`, `troca_de_usuario`,
+  `reinicio`): o comando arquiva o que encontra vencido, e essas conversas acabaram por
+  inatividade — a faxina é só quando o registro foi varrido. Inventar o motivo ali faria a
+  mesma conversa aparecer com explicações diferentes conforme alguém tivesse ou não agendado
+  o comando.
+
+  **Tela própria, e não mais uma aba no painel do chat**, porque o que se faz nela é outra
+  coisa. O painel do histórico responde "o que está acontecendo agora" — a conversa em
+  andamento de cada número, em duas colunas ao lado do chat. No arquivo se desce no tempo:
+  contato → conversa → mensagem. São três níveis, e três níveis não cabem em 38 rem ao lado
+  de uma caixa de conversa. Sem o nível do meio, a lista viraria a mesma pessoa repetida
+  trinta vezes antes de aparecer a segunda.
+
+  É componente (`<livewire:claudinho.arquivo />`), como o chat: o pacote não registra página
+  web nenhuma, e quem sabe o layout, o menu e o middleware é a aplicação. O gate é o MESMO do
+  painel do histórico — as duas telas mostram conversa de terceiros, e dois gates separados
+  dariam a combinação sem sentido de ver a conversa de hoje e não a de ontem. O
+  `historico.habilitado` não vale ali: aquilo esconde o relógio no header do chat, que é
+  decisão de layout daquela tela.
+
+  A conversa **em andamento** aparece junto das arquivadas, no topo da lista do contato. Quem
+  consulta não distingue "a de agora" da "a de ontem", e obrigar alguém a procurar em duas
+  telas conforme a hora do dia devolveria em navegação o problema que o arquivo veio resolver.
+
+  `falas` e `previa` são COLUNAS do arquivo, e não leitura do JSON na hora de montar a lista.
+  Na tabela viva dá para ler na hora — são algumas dezenas de linhas, uma por contato. O
+  arquivo cresce para sempre, e abrir a tela passaria a custar desserializar o estado inteiro
+  de toda conversa só para escrever duas linhas de resumo. Pelo mesmo motivo a paginação é
+  explícita nos dois níveis: lista truncada em silêncio lê como lista inteira, e é assim que
+  alguém conclui que uma conversa não existe.
+
+  Exige `php artisan migrate`. Sem rodar, nada quebra: o arquivamento falha em silêncio no
+  log e o endpoint segue respondendo — derrubar a resposta de quem está conversando agora por
+  causa do registro da conversa ANTERIOR seria o pior dos dois mundos. A tela diz que a
+  tabela não existe, em vez de abrir vazia.
+
+- **`iniciada_em` na `claudinho_conversas`.** Quando a conversa em andamento começou, que o
+  `created_at` não responde: a linha é uma por canal+identificador e é reaproveitada a cada
+  conversa nova, então ele marca o primeiro contato daquele número, que pode ser de meses
+  atrás. Sem a coluna, o arquivo saberia dizer quando cada conversa acabou e nunca quando
+  começou — e é o intervalo que se lê num registro de auditoria. Nula nas linhas que já
+  existiam: elas começaram antes de haver onde anotar, e preencher seria gravar um começo
+  inventado.
+
+### Mudado
+
+- **O relógio do header leva à tela do arquivo.** Com `historico.rota` definida — nome de
+  rota ou caminho — ele vira link para a tela nova, e o painel ao lado da caixa de conversa
+  não abre mais. São duas telas para a mesma pergunta, e a do arquivo responde mais: mostra
+  tudo o que o painel mostrava, inclusive a conversa em andamento de cada número, e ainda o
+  que foi dito nas conversas anteriores, que o painel nunca alcançou.
+
+  Link de verdade, com `href`, e não um `wire:click` que redireciona: abrir em outra aba,
+  copiar o endereço e o meio-clique são o que se espera de algo que muda de página. Sem
+  `wire:navigate` de propósito — a tela de destino é da aplicação, com o layout dela, e
+  trocar o corpo da página por baixo de um layout que o pacote não conhece não é decisão que
+  caiba aqui.
+
+  Chave vazia mantém o painel, que era o comportamento até a 2.1: o pacote não tem como
+  adivinhar a rota — quem monta o componente numa página é a aplicação —, e um relógio que
+  sumisse sozinho no update seria pior que um que continua abrindo o painel. Nome de rota
+  inexistente também cai no painel, porque config errado não pode derrubar o header de quem
+  só queria conversar.
+
+  O `alternarHistorico()` recusa quando há rota configurada. O método é chamada do cliente, e
+  um `$wire.call()` sobrevivente de um morph antigo deixaria duas telas de histórico vivas na
+  mesma instalação.
+
+- **`claudinho:limpar-conversas` arquiva antes de apagar.** Passou a carregar os modelos em
+  lotes (`chunkById`) em vez de um `delete()` de query: arquivar precisa do estado, e um
+  delete de query não traz linha nenhuma para ler. A saída diz quantas foram arquivadas junto
+  com quantas foram apagadas.
+
+### Interno
+
+- **`Identificacao` e `Arquivo` saíram do componente do histórico.** As duas telas listam
+  conversa de canal externo, as duas põem nome no número pelo resolver da aplicação e as duas
+  decidem se o que foi digitado na busca é telefone ou gente. Duplicar isso seria aceitar que
+  um dia uma das telas atribua a conversa a uma pessoa e a outra atribua a outra — e num
+  registro que existe para auditar, divergir no NOME é o pior lugar para divergir. O
+  `Historico::nome()` continua existindo, delegando, porque é chamado de fora.
+
 ## v2.1.0
 
 ### Mudado

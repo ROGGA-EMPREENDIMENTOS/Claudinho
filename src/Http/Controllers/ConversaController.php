@@ -12,6 +12,7 @@ use Rogga\Claudinho\Canal;
 use Rogga\Claudinho\Confirmacao;
 use Rogga\Claudinho\Contracts\ResolvedorDeUsuario;
 use Rogga\Claudinho\Conversa;
+use Rogga\Claudinho\Models\ConversaArquivada;
 use Rogga\Claudinho\Models\ConversaExterna;
 use RuntimeException;
 use Throwable;
@@ -89,10 +90,19 @@ class ConversaController
         // se existe conversa para ele.
         $this->usuario($dados['canal'], $dados['identificador']);
 
-        ConversaExterna::query()
+        // Carregada em vez de apagada direto no banco: o arquivo precisa do estado,
+        // e um delete() de query não traz linha nenhuma para ler. É uma só — o
+        // unique da tabela garante.
+        $conversa = ConversaExterna::query()
             ->where('canal', $dados['canal'])
             ->where('identificador', $dados['identificador'])
-            ->delete();
+            ->first();
+
+        // Reiniciar continua apagando a linha viva: o gateway pediu para esquecer o
+        // contexto, e é isso que acontece do lado de quem conversa. O que mudou é
+        // que o que foi dito não some junto — fica no arquivo, onde se consulta.
+        $conversa?->arquivar(ConversaArquivada::REINICIO);
+        $conversa?->delete();
 
         return response()->json([
             'resposta' => 'Conversa reiniciada.',
